@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, BadGatewayException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { fetchFromHorizon, getHorizonUrl, parseAssetParams } from '../simulator/horizon.util';
@@ -122,8 +122,15 @@ export class LiquidityPoolsService {
       pool = (await fetchFromHorizon(url)) as HorizonLpRecord;
     } catch (err) {
       if (err instanceof BadRequestException) throw err;
+      if (err instanceof NotFoundException) throw err;
       const msg = err instanceof Error ? err.message : String(err);
-      throw new NotFoundException(`Pool "${poolId}" not found: ${msg}`);
+      if (err && typeof err === 'object' && 'status' in err && Number((err as any).status) >= 500) {
+        throw new BadGatewayException(`Horizon unavailable: ${msg}`);
+      }
+      if (msg.includes('404') || msg.toLowerCase().includes('not found')) {
+        throw new NotFoundException(`Pool "${poolId}" not found`);
+      }
+      throw new BadGatewayException(`Failed to reach Horizon: ${msg}`);
     }
 
     if (pool.type !== 'constant_product') {

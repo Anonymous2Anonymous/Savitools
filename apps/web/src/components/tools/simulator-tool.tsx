@@ -835,6 +835,7 @@ export function SimulatorTool() {
       destination_asset_type: path.destination_asset.type,
       source_amount: path.source_amount,
       destination_amount: path.destination_amount,
+      direction,
       network,
     });
     if (path.source_asset.code) params.set('source_asset_code', path.source_asset.code);

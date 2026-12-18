@@ -287,6 +287,7 @@ export function ComposerTool() {
 
   // URL prefill (e.g. "send to Composer" from Order Book quotes)
   const searchParams = useSearchParams();
+  const { network: contextNetwork, setNetwork } = useNetwork();
   const prefilled = useRef(false);
 
   // Workspace state
@@ -415,6 +416,54 @@ export function ComposerTool() {
         asset: issuer ? { code: code || 'XLM', issuer } : { code: code || 'native' },
         amount,
       });
+      return;
+    }
+
+    const directionParam = searchParams.get('direction');
+    const networkParam = searchParams.get('network');
+    if (networkParam === 'mainnet' || networkParam === 'testnet') {
+      if (networkParam !== contextNetwork) {
+        setNetwork(networkParam);
+      }
+    }
+
+    if (prefillOp === 'pathPaymentStrictSend' || prefillOp === 'pathPaymentStrictReceive' || searchParams.get('operation')?.startsWith('pathPayment')) {
+      const opType = searchParams.get('operation') ?? prefillOp;
+      const sourceAssetType = searchParams.get('source_asset_type');
+      const sourceAssetCode = searchParams.get('source_asset_code');
+      const sourceAssetIssuer = searchParams.get('source_asset_issuer');
+      const destinationAssetType = searchParams.get('destination_asset_type');
+      const destinationAssetCode = searchParams.get('destination_asset_code');
+      const destinationAssetIssuer = searchParams.get('destination_asset_issuer');
+      const sourceAmount = searchParams.get('source_amount');
+      const destinationAmount = searchParams.get('destination_amount');
+      const pathAssets = searchParams.get('path_assets');
+
+      const fields: Record<string, unknown> = {};
+      if (directionParam) {
+        fields.direction = directionParam;
+      }
+      if (sourceAssetType === 'native') {
+        fields.sourceAsset = { code: 'native' };
+      } else if (sourceAssetCode) {
+        fields.sourceAsset = { code: sourceAssetCode, issuer: sourceAssetIssuer };
+      }
+      if (destinationAssetType === 'native') {
+        fields.destinationAsset = { code: 'native' };
+      } else if (destinationAssetCode) {
+        fields.destinationAsset = { code: destinationAssetCode, issuer: destinationAssetIssuer };
+      }
+      if (sourceAmount) fields.sourceAmount = sourceAmount;
+      if (destinationAmount) fields.destinationAmount = destinationAmount;
+      if (pathAssets) {
+        try {
+          fields.path = JSON.parse(pathAssets);
+        } catch {
+          // ignore parse errors
+        }
+      }
+
+      addPrefilled(opType, fields);
       return;
     }
 

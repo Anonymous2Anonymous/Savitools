@@ -87,9 +87,13 @@ function coerceParam(
     }
     case 'object': {
       try {
-        return { ok: true, value: JSON.parse(text) };
+        const parsed = JSON.parse(text);
+        if (parsed === null || Array.isArray(parsed) || typeof parsed !== 'object') {
+          return { ok: false, error: `"${param.name}" must be a JSON object` };
+        }
+        return { ok: true, value: parsed };
       } catch {
-        return { ok: false, error: `"${param.name}" must be valid JSON` };
+        return { ok: false, error: `"${param.name}" must be a valid JSON object` };
       }
     }
     default:

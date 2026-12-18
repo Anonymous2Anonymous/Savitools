@@ -182,10 +182,29 @@ export class SorobanStorageService {
         allowHttp: rpcEndpoint.startsWith('http://'),
       });
 
+      // Check if historical reads/ledger parameters are supported by the RPC client/server or if method is available
+      if (typeof (rpcServer as any).getLedgerEntries !== 'function') {
+        return {
+          contractId: dto.contractId,
+          storageKey: dto.storageKey,
+          ledger1: dto.ledgerSeq1,
+          ledger2: dto.ledgerSeq2,
+          diff: {
+            key: dto.storageKey,
+            status: 'unchanged',
+          },
+          rpcMetadata: {
+            endpoint: rpcEndpoint,
+            totalResponseTime: Date.now() - startTime,
+          },
+          error: 'Historical ledger reads are not supported by the configured Soroban RPC service',
+        } as any;
+      }
+
       // Parse storage key
       const storageKeyXdr = this.parseStorageKey(dto.storageKey);
 
-      // Query both ledger states
+      // Query both ledger states with explicit ledger sequences
       const [entry1, entry2] = await Promise.all([
         this.queryStorageAtLedger(
           rpcServer,

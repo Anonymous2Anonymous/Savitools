@@ -165,7 +165,27 @@ describe('SorobanStorageService', () => {
   describe('compareStorage', () => {
     const validContractId = 'CBQHNAXSI55GX2GN6D67GK7BHVPSLJUGZQEU7WJ5LKR5PNUCGLIMAO4K';
 
-    it('should compare storage entries successfully', async () => {
+    it('should compare storage entries successfully and prove start/end values come from requested sequences', async () => {
+      const mockVal1 = nativeToScVal(10);
+      const mockVal2 = nativeToScVal(20);
+
+      const querySpy = jest.spyOn(service as any, 'queryStorageAtLedger').mockImplementation(async (server, contractId, key, durability, ledgerSeq) => {
+        if (ledgerSeq === 1000) {
+          return {
+            key: { xdr: 'key', decoded: 'counter', type: 'Symbol' },
+            value: { xdr: 'val1', decoded: 10, type: 'U32' },
+            durability: 'persistent',
+          };
+        } else if (ledgerSeq === 1100) {
+          return {
+            key: { xdr: 'key', decoded: 'counter', type: 'Symbol' },
+            value: { xdr: 'val2', decoded: 20, type: 'U32' },
+            durability: 'persistent',
+          };
+        }
+        return undefined;
+      });
+
       const result = await service.compareStorage({
         contractId: validContractId,
         storageKey: 'counter',
@@ -177,7 +197,27 @@ describe('SorobanStorageService', () => {
       expect(result.contractId).toBe(validContractId);
       expect(result.ledger1).toBe(1000);
       expect(result.ledger2).toBe(1100);
-      expect(result.diff).toBeDefined();
+      expect(result.entry1?.value.decoded).toBe(10);
+      expect(result.entry2?.value.decoded).toBe(20);
+      expect(result.diff.status).toBe('modified');
+      expect(querySpy).toHaveBeenCalledWith(expect.any(Object), validContractId, expect.any(Object), 'persistent', 1000);
+      expect(querySpy).toHaveBeenCalledWith(expect.any(Object), validContractId, expect.any(Object), 'persistent', 1100);
+      querySpy.mockRestore();
+    });
+
+    it('should return explicit unsupported result when historical reads are not available', async () => {
+      (SorobanRpc.Server as jest.Mock).mockImplementation(() => ({}));
+
+      const result = await service.compareStorage({
+        contractId: validContractId,
+        storageKey: 'counter',
+        ledgerSeq1: 1000,
+        ledgerSeq2: 1100,
+        network: 'testnet',
+      });
+
+      expect(result).toBeDefined();
+      expect((result as any).error).toContain('Historical ledger reads are not supported');
     });
 
     it('should reject identical ledger sequences', async () => {
